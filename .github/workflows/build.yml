@@ -1,0 +1,54 @@
+name: Compilar VST3
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+            pluginval: pluginval_Windows.zip
+          - os: macos-latest
+            name: macOS
+            pluginval: pluginval_macOS.zip
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake -B build -A x64
+          else
+            cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          fi
+      - name: Compilar
+        run: cmake --build build --config Release --parallel
+      - name: Pruebas
+        shell: bash
+        run: |
+          t=$(find build -type f \( -name ClipperTests -o -name ClipperTests.exe \) | head -1)
+          "$t"
+      - name: Validar con pluginval
+        shell: bash
+        run: |
+          curl -sSLo pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval }}
+          unzip -q pv.zip -d pv
+          plugin="build/SuperNova_artefacts/Release/VST3/SUPER NOVA.vst3"
+          if [ "$RUNNER_OS" = "Windows" ]; then exe=pv/pluginval.exe; else exe=pv/pluginval.app/Contents/MacOS/pluginval; fi
+          "$exe" --strictness-level 5 --skip-gui-tests --validate "$plugin"
+      - name: Empaquetar
+        shell: bash
+        run: |
+          mkdir dist
+          cp -R "build/SuperNova_artefacts/Release/VST3/SUPER NOVA.vst3" dist/
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            codesign --force --deep -s - "dist/SUPER NOVA.vst3"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SuperNova-${{ matrix.name }}
+          path: dist/
