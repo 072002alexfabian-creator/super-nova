@@ -28,6 +28,40 @@ inline float shape (float u, float softness, int mode) noexcept
     return std::copysign (y, u);
 }
 
+// Primitiva del residuo shape(t) - t, para antialiasing sin latencia (ADAA).
+inline double residualIntegral (double u, double s, int mode) noexcept
+{
+    const double a = std::abs (u);
+
+    if (mode == soft && s > 1.0e-4)
+    {
+        const double lo = 1.0 - s, hi = 1.0 + s;
+        if (a <= lo) return 0.0;
+        if (a < hi)  return -(a - lo) * (a - lo) * (a - lo) / (12.0 * s);
+        return -2.0 * s * s / 3.0 - ((a - 1.0) * (a - 1.0) - s * s) / 2.0;
+    }
+    if (mode == roundMode && s > 1.0e-4)
+    {
+        const double t = 1.0 - s;
+        if (a <= t) return 0.0;
+        const double z = (a - t) / s;
+        return -(a - t) * (a - t) / 2.0 + s * s * (z + std::log1p (std::exp (-2.0 * z)) - std::log (2.0));
+    }
+    return a <= 1.0 ? 0.0 : -(a - 1.0) * (a - 1.0) / 2.0;
+}
+
+// Solo se suaviza lo que el recorte quita: sin recorte, la señal sale idéntica.
+inline float shapeAdaa (float u, float previous, float softness, int mode) noexcept
+{
+    const double du = (double) u - (double) previous;
+    if (std::abs (du) < 1.0e-4)
+    {
+        const float m = 0.5f * (u + previous);
+        return u + (shape (m, softness, mode) - m);
+    }
+    return u + (float) ((residualIntegral (u, softness, mode) - residualIntegral (previous, softness, mode)) / du);
+}
+
 // Realce/atenuación de ataque y cola para percusión.
 class DrumShaper
 {
@@ -42,14 +76,15 @@ public:
         bodyA = coef (5.0f);
     }
 
-    float gain (float level, float transientDb, float sustainDb) noexcept
+    float gain (float level, float transientDb, float sustainDb, float sensitivity) noexcept
     {
         follow (fast, level, fastA, rel);
         follow (slow, level, slowA, rel);
         follow (body, level, bodyA, rel);
         follow (tail, level, bodyA, longRel);
 
-        const float t = amount (fast, slow), s = amount (tail, body);
+        const float range = 24.0f - 18.0f * sensitivity; // más sensibilidad, menos dB para actuar al máximo
+        const float t = amount (fast, slow, range), s = amount (tail, body, range);
         return std::pow (10.0f, (t * transientDb + s * sustainDb) / 20.0f);
     }
 
@@ -63,11 +98,11 @@ private:
         if (env < 1.0e-9f) env = 0.0f;
     }
 
-    static float amount (float upper, float lower) noexcept
+    static float amount (float upper, float lower, float range) noexcept
     {
         if (upper < 1.0e-4f) return 0.0f;
         const float db = 20.0f * std::log10 (upper / std::max (lower, 1.0e-6f));
-        return std::min (1.0f, std::max (0.0f, db / 12.0f));
+        return std::min (1.0f, std::max (0.0f, db / range));
     }
 
     double sr = 48000.0;

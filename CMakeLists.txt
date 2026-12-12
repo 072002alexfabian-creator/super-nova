@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
-project(SuperNova VERSION 1.0.0 LANGUAGES C CXX)
+project(BaggiDrums VERSION 1.0.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -15,25 +15,25 @@ else()
     FetchContent_MakeAvailable(JUCE)
 endif()
 
-juce_add_plugin(SuperNova
-    COMPANY_NAME "Super Nova Audio"
-    PLUGIN_MANUFACTURER_CODE Snva
-    PLUGIN_CODE Snvc
+juce_add_plugin(BaggiDrums
+    COMPANY_NAME "Baggi Audio"
+    PLUGIN_MANUFACTURER_CODE Bgga
+    PLUGIN_CODE Bgdr
     FORMATS VST3
-    PRODUCT_NAME "SUPER NOVA"
-    VST3_CATEGORIES Fx Distortion Dynamics)
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    PRODUCT_NAME "BAGGI DRUMS"
+    VST3_CATEGORIES Instrument Drum Sampler)
 
-target_sources(SuperNova PRIVATE Source/Processor.cpp Source/Editor.cpp)
-target_compile_definitions(SuperNova PUBLIC
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(SuperNova
-    PRIVATE juce::juce_audio_processors juce::juce_dsp
-    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags
-           juce::juce_recommended_warning_flags)
+set(DEFS JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_MP3AUDIOFORMAT=1)
+set(LIBS juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp)
 
-juce_add_console_app(ClipperTests)
-target_sources(ClipperTests PRIVATE Tests/Tests.cpp Source/Processor.cpp Source/Editor.cpp)
-target_compile_definitions(ClipperTests PRIVATE
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1 JucePlugin_Name="SUPER NOVA")
-target_link_libraries(ClipperTests PRIVATE juce::juce_audio_processors juce::juce_dsp
-    juce::juce_recommended_config_flags)
+target_sources(BaggiDrums PRIVATE Source/Plugin.cpp Source/Editor.cpp)
+target_compile_definitions(BaggiDrums PUBLIC ${DEFS})
+target_link_libraries(BaggiDrums PRIVATE ${LIBS}
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
+
+juce_add_console_app(DrumTests)
+target_sources(DrumTests PRIVATE Tests/Tests.cpp Source/Plugin.cpp Source/Editor.cpp)
+target_compile_definitions(DrumTests PRIVATE ${DEFS} JUCE_MODAL_LOOPS_PERMITTED=1 JucePlugin_Name="BAGGI DRUMS")
+target_link_libraries(DrumTests PRIVATE ${LIBS} juce::juce_recommended_config_flags)
