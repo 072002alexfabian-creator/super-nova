@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           curl -sSLo pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval }}
-          unzip -q pv.zip -d pv
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z x pv.zip -opv > /dev/null; else unzip -q pv.zip -d pv; fi
           plugin="build/SuperNova_artefacts/Release/VST3/SUPER NOVA.vst3"
           if [ "$RUNNER_OS" = "Windows" ]; then exe=pv/pluginval.exe; else exe=pv/pluginval.app/Contents/MacOS/pluginval; fi
           "$exe" --strictness-level 5 --skip-gui-tests --validate "$plugin"
