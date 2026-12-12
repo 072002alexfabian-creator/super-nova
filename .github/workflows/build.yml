@@ -30,25 +30,25 @@ jobs:
       - name: Pruebas
         shell: bash
         run: |
-          t=$(find build -type f \( -name ClipperTests -o -name ClipperTests.exe \) | head -1)
+          t=$(find build -type f -path '*_artefacts*' \( -name '*Tests' -o -name '*Tests.exe' \) | head -1)
           "$t"
       - name: Validar con pluginval
         shell: bash
         run: |
           curl -sSLo pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval }}
           if [ "$RUNNER_OS" = "Windows" ]; then 7z x pv.zip -opv > /dev/null; else unzip -q pv.zip -d pv; fi
-          plugin="build/SuperNova_artefacts/Release/VST3/SUPER NOVA.vst3"
+          plugin=$(find build -type d -name '*.vst3' -path '*Release*' | head -1)
           if [ "$RUNNER_OS" = "Windows" ]; then exe=pv/pluginval.exe; else exe=pv/pluginval.app/Contents/MacOS/pluginval; fi
           "$exe" --strictness-level 5 --skip-gui-tests --validate "$plugin"
       - name: Empaquetar
         shell: bash
         run: |
           mkdir dist
-          cp -R "build/SuperNova_artefacts/Release/VST3/SUPER NOVA.vst3" dist/
+          cp -R "$(find build -type d -name '*.vst3' -path '*Release*' | head -1)" dist/
           if [ "$RUNNER_OS" = "macOS" ]; then
-            codesign --force --deep -s - "dist/SUPER NOVA.vst3"
+            codesign --force --deep -s - dist/*.vst3
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: SuperNova-${{ matrix.name }}
+          name: PLUGIN-${{ matrix.name }}
           path: dist/
